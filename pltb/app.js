@@ -385,7 +385,9 @@
     $('#lineLoss').textContent = fmt((power - delivered) / 1000, 1) + ' kW';
     $('#actualWind').textContent = 'Angin aktual: ' + fmt(wind, 1) + ' m/s';
     $('#windPower').textContent = 'Daya angin: ' + fmt(Model.windPower(wind) / 1000, 1) + ' kW';
-    $('#rpm').textContent = 'Rotor: ' + fmt(omega, 1) + ' rpm';
+    var lambda = wind > 0 ? ((omega * 2 * Math.PI) / 60) * Model.MODEL.radius / wind : 0;
+    var cpNow = (wind >= CUT_IN && wind < CUT_OUT) ? Model.cpAt(lambda, blades) : 0;
+    $('#rpm').textContent = 'Rotor: ' + fmt(omega, 1) + ' rpm · TSR ' + fmt(lambda, 1) + ' · Cp ' + fmt(cpNow, 2);
     $('#energy').textContent = 'Energi generator: ' + fmt(energy, 4) + ' kWh';
     $('#gear').setAttribute('transform', 'rotate(' + angle * 3 + ' 450 296)');
     $('#led').textContent = 'LED: ' + Model.indicator(power) + ' · indikator daya generator';

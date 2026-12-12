@@ -6,8 +6,8 @@
   'use strict';
 
   var MODEL_NOTE = 'Angka pada simulasi ini adalah model pembelajaran, bukan hasil pengukuran lapangan. ' +
-    'Nilai efisiensi, suhu, dan faktor cuaca dibuat tetap agar hubungan antarbesaran mudah dibandingkan. ' +
-    'Pada instalasi nyata, keluaran panel dipengaruhi awan, debu, orientasi atap, bayangan, dan mutu inverter.';
+    'Model 2D menganggap matahari selalu sejajar bidang panel sepanjang hari. ' +
+    'Nilai efisiensi, suhu, dan faktor cuaca dibuat tetap agar hubungan antarbesaran mudah dibandingkan.';
 
   return Object.freeze({ MODEL_NOTE: MODEL_NOTE });
 });

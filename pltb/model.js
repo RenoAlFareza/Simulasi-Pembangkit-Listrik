@@ -78,7 +78,7 @@
   /* Titik operasi tunak untuk satu kondisi angin. */
   function turbinePoint(speed, blades) {
     var v = Math.max(0, Number(speed) || 0);
-    var rpm = v >= MODEL.cutOut ? 0 : targetRpm(v, blades);
+    var rpm = (v < MODEL.cutIn || v >= MODEL.cutOut) ? 0 : targetRpm(v, blades);
     return {
       rpm: rpm,
       pitch: pitchAt(v, blades),
@@ -101,7 +101,7 @@
     var base = Math.max(0, Number(speed) || 0);
     var step = Math.max(0, Number(dt) || 0);
     var t = Math.max(0, Number(elapsed) || 0);
-    var wind = windMode === 'gusts' ? Math.max(0, base + 10 * Math.sin(t / 3)) : base;
+    var wind = windMode === 'gusts' ? Math.max(0, base * (1 + 0.35 * Math.sin(t / 3))) : base;
     var point = turbinePoint(wind, blades);
     var tau = MODEL.responseSeconds;
     var settled = point.rpm + (Math.max(0, Number(omega) || 0) - point.rpm) * Math.exp(-step / tau);
