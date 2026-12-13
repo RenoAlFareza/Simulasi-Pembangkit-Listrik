@@ -83,10 +83,10 @@ function render(){
  $('#choose-basic').setAttribute('aria-pressed',String(!op()));$('#choose-operator').setAttribute('aria-pressed',String(op()));$('#choose-basic').disabled=paused;$('#choose-operator').disabled=paused;
  $('#model-explanation').textContent=op()?'Atur tinggi awal, pintu, pasokan sungai, dan skala waktu. Tinggi air berubah otomatis.':'Ubah satu variabel untuk membandingkan daya. Variabel lainnya dijaga tetap.';
  $('#scene-model-caption').textContent=op()?'Waduk dinamis · waktu '+state.scale+'×':'Percobaan dasar · waktu 1×';
- $('#height-title').textContent=op()?(active()?'Tinggi air saat ini':'Tinggi awal waduk'):'Ketinggian air';$('#height').value=state.h;$('#flow').value=state.q;$('#record-target').value=state.recordTarget;
+ $('#height-title').textContent=op()?(active()?'Tinggi air saat ini':'Tinggi awal waduk'):'Ketinggian air';$('#height').value=state.h;$('#flow').value=state.q;
  // Kedua variabel bebas diubah; H dan Q hanya dikunci saat jeda, atau saat
  // operasi waduk berjalan (di sana H dihitung otomatis oleh neraca air).
- $('#height').disabled=paused||(op()&&running);$('#flow').disabled=paused;$('#record-target').disabled=paused;
+ $('#height').disabled=paused||(op()&&running);$('#flow').disabled=paused;
  $('#h-lock').textContent=paused?'Dikunci saat jeda':op()?(running?'Otomatis':'Sebelum mulai'):'';
  $('#q-lock').textContent=paused?'Dikunci saat jeda':'';
  for(const [id,key,out,unit] of [['gate','gate','gate-value','%'],['inflow','inflow','inflow-value','m³/s'],['other-release','release','other-value','m³/s']]){$('#'+id).value=state[key];$('#'+id).disabled=paused;$('#'+out).innerHTML=num(state[key],0)+' <small>'+unit+'</small>';$('#'+id).style.setProperty('--percent',(state[key]/Number($('#'+id).max)*100)+'%');}
@@ -95,9 +95,11 @@ function render(){
  $('#demand').value=state.demand;$('#demand').disabled=paused;$('#duration').value=state.duration;$('#duration').disabled=running||paused;$('#duration-value').innerHTML=state.duration+' <small>detik</small>';$('#duration').style.setProperty('--percent',((state.duration-30)/150*100)+'%');
  $('#start').textContent=paused?'▶ Lanjutkan':'▶ Mulai';$('#start').disabled=running;$('#start').title=paused?'Lanjutkan sisa waktu':'Mulai percobaan';$('#pause').disabled=!running;$('#pause').setAttribute('aria-pressed',String(paused));$('#stop').disabled=runState==='ready';
  const already=runMeta&&state.operatorRows.some(r=>r.id===runMeta.id);
- $('#record-text').textContent=op()?'Catat ringkasan LKPD':'Catat ke LKPD';$('#record').disabled=op()?(!finished||already):!active();$('#summary-record').disabled=op()?(!finished||already):!active();
- $('#record').setAttribute('aria-label',op()?'Catat ringkasan operasi ke LKPD':'Catat hasil saat ini ke LKPD');
- $('#record-hint').textContent=op()?(already?'Sudah tercatat.':finished?'Ringkasan siap dicatat.':'Tersedia setelah selesai.'):!active()?'Tekan Mulai untuk menjalankan.':state.rows[state.recordTarget].filter(complete).length+'/'+state.rows[state.recordTarget].length+' pengamatan tercatat.';
+ const hasPair=t=>state.rows[t].some(r=>hasValue(r.h)&&hasValue(r.q)&&Number(r.h)===Number(state.h)&&Number(r.q)===Number(state.q));
+ $('#record-text').textContent='Catat ringkasan LKPD';$('#record').disabled=!finished||already;$('#summary-record').disabled=!finished||already;
+ $('#record-height').disabled=!active()||hasPair('height');$('#record-flow').disabled=!active()||hasPair('flow');
+ $('#record').setAttribute('aria-label','Catat ringkasan operasi ke LKPD');
+ $('#record-hint').textContent=op()?(already?'Sudah tercatat.':finished?'Ringkasan siap dicatat.':'Tersedia setelah selesai.'):!active()?'Tekan Mulai untuk menjalankan.':'Tabel 1: '+state.rows.height.filter(complete).length+'/'+state.rows.height.length+' · Tabel 2: '+state.rows.flow.filter(complete).length+'/'+state.rows.flow.length+' tercatat.';
  $('#timer-hint').textContent=finished?'Hasil dibekukan.':paused?'Kedua jam dijeda.':'Berhenti otomatis saat waktu habis.';
  $('#results-model').textContent=op()?'OPERASI WADUK':'PERCOBAAN DASAR';$('#result-note').hidden=!finished;$('#result-note').textContent=finished?'Selesai · hasil dibekukan.':'';
  $('#power-explanation').textContent=op()?'Daya mengikuti debit aktual, head bersih, efisiensi, dan kapasitas 50 MW. Energi menjumlahkan produksi sepanjang waktu operasi.':'H dan Q tetap menghasilkan daya tetap. Energi tetap bertambah selama percobaan berlangsung.';
@@ -152,7 +154,7 @@ $('#stop').onclick=()=>{resetClock();runState='ready';render();notify('Timer dan
 function changeModel(model){if(state.model===model)return;state.model=model;resetClock();render();save();}
 $('#choose-basic').onclick=()=>changeModel('basic');$('#choose-operator').onclick=()=>changeModel('operator');
 function selectMode(type){state.model='basic';state.recordTarget=type;const ctrl=type==='height'?'q':'h',prior=state.rows[type].find(r=>hasValue(r[ctrl]));if(prior&&Number.isFinite(Number(prior[ctrl])))state[ctrl]=Math.min(100,Math.max(0,Number(prior[ctrl])));resetClock();render();save();}
-$('#record-target').onchange=e=>{if(runState==='paused')return;state.recordTarget=e.target.value;render();save();};$$('[data-start]').forEach(b=>b.onclick=()=>{selectMode(b.dataset.start);goTo('#sim');});
+$$('[data-start]').forEach(b=>b.onclick=()=>{selectMode(b.dataset.start);goTo('#sim');});
 for(const[id,key]of[['height','h'],['flow','q'],['gate','gate'],['inflow','inflow'],['other-release','release']])$('#'+id).oninput=e=>{if(!beforeChange())return;state[key]=Number(e.target.value);if(['h','q','inflow'].includes(key))state.preset='manual';if(active()&&runMeta)runMeta.changes.push({seconds:sim.simSeconds,variable:key,value:state[key]});if(op()&&!active()&&key==='h')resetClock();else Engine.update(sim,cfg());if(active())addSample(true);render();save();};
 $('#weather').onchange=e=>{if(!beforeChange(true))return;state.preset=e.target.value;const p=PRESETS[state.preset];if(p){state.h=p.h;state.q=p.q;state.inflow=p.inflow;}resetClock();render();save();};
 $('#duration').oninput=e=>{if(['running','paused'].includes(runState))return;state.duration=Number(e.target.value);resetClock();render();save();};
@@ -191,7 +193,7 @@ function renderOperatorRows(){
   for(const value of values){const td=document.createElement('td');td.textContent=value;td.dataset.label=['Pengamatan','Kondisi','Tinggi awal → akhir (m)','Energi (MWh)','Air turbin (m³)','Waktu operasi'][tr.children.length];tr.append(td);}const td=document.createElement('td'),button=document.createElement('button');button.textContent='×';button.setAttribute('aria-label',`Hapus ringkasan operasi ${i+1}`);button.onclick=()=>{state.operatorRows.splice(i,1);renderOperatorRows();render();save();};td.append(button);tr.append(td);body.append(tr);
  });
 }
-function record(){
+function record(targetType){
  syncClock();
  if(op()){
   if(runState!=='finished'||!runMeta){notify('Jalankan operasi sampai timer selesai sebelum mencatat ringkasan.');return;}
@@ -200,14 +202,15 @@ function record(){
   state.operatorRows.push(summaryRecord());renderOperatorRows();render();save();notify('Ringkasan operasi dicatat. Tuliskan penjelasan dengan kata-kata kelompokmu.');return;
  }
  if(!active()){notify('Tekan Mulai sebelum mencatat hasil.');return;}
- const type=state.recordTarget,rows=state.rows[type];
- if(rows.some(r=>hasValue(r.h)&&hasValue(r.q)&&Number(r.h)===Number(state.h)&&Number(r.q)===Number(state.q))){notify('Pasangan H dan Q ini sudah tercatat. Ubah minimal satu variabel.');return;}
- if(rows.some(r=>hasValue(r.demand)&&Number(r.demand)!==state.demand)){notify('Samakan kebutuhan beban contoh dengan pengamatan sebelumnya.');return;}
- const i=rows.findIndex(r=>Object.values(r).every(v=>!hasValue(v)));if(i<0){notify('Semua baris terisi atau terisi sebagian. Tambahkan baris atau periksa tabel.');return;}
- rows[i]={h:state.h,q:state.q,p:Number(sim.powerMW.toFixed(4)),led:supply(sim.powerMW),t:Number(elapsed.toFixed(1)),duration:state.duration,weather:state.preset,energy:sim.energyMWh,demand:state.demand};renderRows();render();save();notify(`Pengamatan ${i+1}/${rows.length} dicatat · ${num(sim.powerMW)} MW.`);
+ const type=(targetType==='height'||targetType==='flow')?targetType:'height',rows=state.rows[type],tableName=type==='height'?'Tabel 1 · Ketinggian air':'Tabel 2 · Debit air';
+ if(rows.some(r=>hasValue(r.h)&&hasValue(r.q)&&Number(r.h)===Number(state.h)&&Number(r.q)===Number(state.q))){notify('Pasangan H dan Q ini sudah tercatat di '+tableName+'. Ubah minimal satu variabel.');return;}
+ if(rows.some(r=>hasValue(r.demand)&&Number(r.demand)!==state.demand)){notify('Samakan kebutuhan beban contoh dengan pengamatan sebelumnya di '+tableName+'.');return;}
+ const i=rows.findIndex(r=>Object.values(r).every(v=>!hasValue(v)));if(i<0){notify('Semua baris di '+tableName+' sudah terisi. Tambahkan baris baru.');return;}
+ rows[i]={h:state.h,q:state.q,p:Number(sim.powerMW.toFixed(4)),led:supply(sim.powerMW),t:Number(elapsed.toFixed(1)),duration:state.duration,weather:state.preset,energy:sim.energyMWh,demand:state.demand};renderRows();render();save();notify(`Tercatat ke ${tableName} (${i+1}/${rows.length}) · ${num(sim.powerMW)} MW.`);
 }
 $$('[data-add-row]').forEach(button=>button.onclick=()=>{const type=button.dataset.addRow;if(state.rows[type].length>=20){notify('Maksimal 20 baris per tabel.');return;}state.rows[type].push(newRow());renderRows();save();});
-$('#record').onclick=record;$('#summary-record').onclick=record;
+$('#record').onclick=()=>record();$('#summary-record').onclick=()=>record();
+$('#record-height').onclick=()=>record('height');$('#record-flow').onclick=()=>record('flow');
 $$('[data-field]').forEach(el=>{el.value=state.fields[el.dataset.field]||'';el.oninput=()=>{state.fields[el.dataset.field]=el.value;save();};});
 function exportText(){
  const f=state.fields,lines=['LKPD — PLTA','',`Kelas: ${f.kelas||'—'}`,`Kelompok: ${f.kelompok||'—'}`,`Tanggal: ${f.tanggal||'—'}`,`Anggota:\n${f.anggota||'—'}`,'','HIPOTESIS',f.hipotesis||'—','','HASIL PERCOBAAN DASAR'];

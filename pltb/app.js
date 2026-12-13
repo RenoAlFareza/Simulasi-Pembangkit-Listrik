@@ -10,7 +10,6 @@
   var Process = window.PLTBProcess;
 
   var controls = {
-    recordTarget: $('#record-target'),
     speed: $('#speed'),
     blades: $('#blades'),
     load: $('#load'),
@@ -35,7 +34,7 @@
   var stable = 0;
   var stoppedByWind = false;
   var sensorAngle = 0;
-  var runRecorded = false;
+  var recordedTables = { wind: false, blades: false };
 
   var sheet = window.LKPDWorksheet.create({
     key: 'pltb',
@@ -176,20 +175,27 @@
 
   /* ---------------- kunci kontrol ---------------- */
 
-  function canRecord() {
-    return controls.windMode.value === 'stable' && !running &&
-      elapsed >= +controls.duration.value && !runRecorded;
+  function canRecord(type) {
+    var finished = controls.windMode.value === 'stable' && !running &&
+      elapsed >= +controls.duration.value;
+    if (!finished) return false;
+    return type ? !recordedTables[type] : (!recordedTables.wind || !recordedTables.blades);
   }
 
   function updateRecordAvailability() {
-    $('#record').disabled = !canRecord();
+    $('#record-wind').disabled = !canRecord('wind');
+    $('#record-blades').disabled = !canRecord('blades');
+    var bothDone = recordedTables.wind && recordedTables.blades;
+    var someDone = recordedTables.wind || recordedTables.blades;
     $('#record-note').textContent = controls.windMode.value !== 'stable'
       ? 'Pilih angin stabil untuk mencatat percobaan LKPD.'
-      : runRecorded
-        ? 'Hasil percobaan ini sudah dicatat. Pilih kondisi berikutnya.'
-        : canRecord()
-          ? 'Hasil akhir dibekukan. Catat ke LKPD.'
-          : 'Tunggu durasi selesai. Rekomendasi: 30 detik untuk semua kondisi.';
+      : bothDone
+        ? 'Sudah tercatat di Tabel 1 & Tabel 2. Pilih kondisi berikutnya.'
+        : someDone
+          ? 'Tercatat ke ' + (recordedTables.wind ? 'Tabel 1 · Kecepatan angin' : 'Tabel 2 · Jumlah bilah') + '. Boleh catat ke tabel lainnya atau pilih kondisi berikutnya.'
+          : canRecord()
+            ? 'Hasil akhir dibekukan. Pilih tabel tujuan pencatatan.'
+            : 'Tunggu durasi selesai. Rekomendasi: 30 detik untuk semua kondisi.';
   }
 
   function updateLocks() {
@@ -198,7 +204,6 @@
     // selama percobaan berjalan supaya angka yang dicatat tidak bergeser.
     controls.speed.disabled = running;
     controls.blades.disabled = running;
-    controls.recordTarget.disabled = running;
     controls.duration.disabled = running;
     controls.load.disabled = running;
     controls.windMode.disabled = running;
@@ -302,7 +307,7 @@
   /* ---------------- reset ---------------- */
 
   function reset() {
-    runRecorded = false;
+    recordedTables = { wind: false, blades: false };
     running = false;
     paused = false;
     cancelAnimationFrame(frame);
@@ -330,7 +335,8 @@
     $('#start').disabled = false;
     $('#pause').disabled = true;
     $('#pause').textContent = 'Ⅱ Jeda';
-    $('#record').disabled = true;
+    $('#record-wind').disabled = true;
+    $('#record-blades').disabled = true;
     renderRotor();
     updateLocks();
     sensorAngle = 0;
@@ -467,9 +473,8 @@
 
   $('#reset').addEventListener('click', reset);
 
-  $('#record').addEventListener('click', function () {
-    if (!canRecord()) return;
-    var type = controls.recordTarget.value;
+  function recordTo(type) {
+    if (!canRecord(type)) return;
     var record = {
       control: type === 'wind' ? controls.blades.value : controls.speed.value,
       variable: type === 'wind' ? controls.speed.value : controls.blades.value,
@@ -479,17 +484,20 @@
       load: controls.load.value
     };
     var saved = sheet.addObservation(type, record);
-    if (saved) runRecorded = true;
+    if (saved) recordedTables[type] = true;
     updateRecordAvailability();
+    var tableName = type === 'wind' ? 'Tabel 1 · Kecepatan angin' : 'Tabel 2 · Jumlah bilah';
     $('#message').textContent = saved
-      ? 'Hasil akhir dicatat ke ' + (type === 'wind' ? 'tabel kecepatan angin' : 'tabel jumlah bilah') + '.'
-      : 'Tabel sudah berisi 20 pengamatan.';
-  });
+      ? 'Hasil akhir dicatat ke ' + tableName + '.'
+      : tableName + ' sudah berisi 20 pengamatan.';
+  }
+
+  $('#record-wind').addEventListener('click', function () { recordTo('wind'); });
+  $('#record-blades').addEventListener('click', function () { recordTo('blades'); });
 
   /* ---------------- percobaan ---------------- */
 
   function configureExperiment(type) {
-    controls.recordTarget.value = type;
     controls.windMode.value = 'stable';
     var rows = sheet.rows[type] || [];
     var first = null;
@@ -512,7 +520,6 @@
     $('#sim').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  controls.recordTarget.addEventListener('change', reset);
   controls.blades.addEventListener('change', reset);
   controls.speed.addEventListener('input', reset);
   controls.duration.addEventListener('input', reset);
@@ -621,7 +628,7 @@
     });
     clone.id = prefix + 'plant';
     Array.prototype.forEach.call(clone.querySelectorAll('*'), function (element) {
-      Array.prototype.forEach.call(element.attributes.slice(), function (attribute) {
+      Array.prototype.forEach.call(Array.prototype.slice.call(element.attributes), function (attribute) {
         if (attribute.value.indexOf('url(#') >= 0) {
           element.setAttribute(attribute.name, attribute.value.replace(/url\(#/g, 'url(#' + prefix));
         }

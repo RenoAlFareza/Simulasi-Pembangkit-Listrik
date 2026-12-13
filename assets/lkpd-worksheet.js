@@ -307,10 +307,76 @@
       return count;
     }
 
+    function parseNum(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+      var text = String(value === undefined || value === null ? '' : value).trim().replace(/\s+/g, '').replace(',', '.');
+      if (!text) return NaN;
+      var n = Number(text);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function unitFor(typeId) {
+      if (typeId === 'wind') return ' m/s';
+      if (typeId === 'blades') return ' bilah';
+      if (typeId === 'light') return ' W/m²';
+      if (typeId === 'tilt') return '°';
+      return '';
+    }
+
+    function renderComparison() {
+      var host = d.getElementById('comparison');
+      if (!host) return;
+      var cols = host.querySelectorAll(':scope > div');
+      types.forEach(function (type, idx) {
+        var col = cols[idx];
+        if (!col) return;
+        var titleEl = col.querySelector('h3');
+        var heading = titleEl ? titleEl.textContent : (type.variableLabel + ' → daya');
+        var items = [];
+        (sheet.rows[type.id] || []).forEach(function (row) {
+          var v = parseNum(row.variable);
+          var p = parseNum(row.power);
+          if (Number.isFinite(v) && Number.isFinite(p) && p >= 0) {
+            items.push({ v: v, p: p, label: String(row.variable).trim() });
+          }
+        });
+        col.innerHTML = '';
+        var h3 = d.createElement('h3');
+        h3.textContent = heading;
+        col.appendChild(h3);
+        if (!items.length) {
+          var empty = d.createElement('p');
+          empty.textContent = 'Catat hasil untuk membandingkan.';
+          col.appendChild(empty);
+          return;
+        }
+        var maxP = Math.max.apply(null, items.map(function (it) { return it.p; }).concat([0.001]));
+        var unit = unitFor(type.id);
+        items.forEach(function (it) {
+          var rowEl = d.createElement('div');
+          rowEl.className = 'bar-row';
+          var lbl = d.createElement('span');
+          lbl.textContent = it.label + unit;
+          var track = d.createElement('span');
+          track.className = 'bar-track';
+          var fill = d.createElement('i');
+          fill.style.width = Math.max(0, Math.min(100, (it.p / maxP) * 100)).toFixed(1) + '%';
+          track.appendChild(fill);
+          var val = d.createElement('small');
+          val.textContent = it.p.toLocaleString('id-ID', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' MW';
+          rowEl.appendChild(lbl);
+          rowEl.appendChild(track);
+          rowEl.appendChild(val);
+          col.appendChild(rowEl);
+        });
+      });
+    }
+
     function rowsChanged() {
       types.forEach(function (type) {
         refreshReview(type);
       });
+      renderComparison();
       progress();
       save();
     }
@@ -519,6 +585,7 @@
     types.forEach(function (type) {
       refreshReview(type);
     });
+    renderComparison();
     progress();
 
     sheet.snapshot = function () {

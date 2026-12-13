@@ -70,7 +70,8 @@ html,body{background:var(--cream);min-height:100%;}body{min-height:100svh;paddin
 .stage-overview li{font-size:12px;line-height:1.8;color:#6e806b;margin-bottom:9px}
 .stage-overview li strong{color:var(--ink);display:block}
 
-.record-target{width:100%;margin:12px 0 10px;padding:10px 12px;border:1px solid #cfdec8;border-radius:8px;background:#f7fbf4;font-size:13px;color:var(--ink)}
+.record-stack{display:grid;gap:8px;margin-top:16px}
+.record-stack .primary-btn{margin-top:0;font-size:12px;padding:12px 14px}
 /* Legible SVG labels over reservoir water */
 #inflow-label{fill:#13423c;font-weight:700;paint-order:stroke;stroke:#f7f8f2;stroke-width:5px;stroke-linejoin:round}
 .threshold-label{fill:#735012;font-weight:700;paint-order:stroke;stroke:#f7f8f2;stroke-width:5px;stroke-linejoin:round}

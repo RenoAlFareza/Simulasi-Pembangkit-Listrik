@@ -11,7 +11,6 @@
   var MODEL_NOTE = window.PLTSContent.MODEL_NOTE;
 
   var controls = {
-    recordTarget: $('#record-target'),
     irradiance: $('#irradiance'),
     tilt: $('#tilt'),
     weather: $('#weather'),
@@ -48,7 +47,7 @@
   var last = 0;
   var power = 0;
   var energy = 0;
-  var recorded = false;
+  var recordedTables = { light: false, tilt: false };
   var frame = 0;
   var samples = [{ t: 0, p: 0 }];
   // Nilai terendah selama satu percobaan: menunjukkan bahwa awan yang lewat
@@ -464,17 +463,23 @@
 
   /* ---------------- status pencatatan ---------------- */
 
-  function canRecord() {
-    return !running && elapsed >= +controls.duration.value && !recorded &&
+  function canRecord(type) {
+    var finished = !running && elapsed >= +controls.duration.value &&
       controls.weather.value === 'lkpd';
+    if (!finished) return false;
+    return type ? !recordedTables[type] : (!recordedTables.light || !recordedTables.tilt);
   }
 
   function recordState() {
-    $('#record').disabled = !canRecord();
+    $('#record-light').disabled = !canRecord('light');
+    $('#record-tilt').disabled = !canRecord('tilt');
+    var bothDone = recordedTables.light && recordedTables.tilt;
+    var someDone = recordedTables.light || recordedTables.tilt;
     var note = 'Tunggu durasi selesai; catat daya AC inverter.';
     if (controls.weather.value !== 'lkpd') note = 'Pilih mode LKPD untuk mencatat percobaan.';
-    else if (recorded) note = 'Hasil sudah dicatat. Pilih kondisi berikutnya.';
-    else if (canRecord()) note = 'Hasil akhir dibekukan. Catat ke LKPD.';
+    else if (bothDone) note = 'Sudah tercatat di Tabel 1 & Tabel 2. Pilih kondisi berikutnya.';
+    else if (someDone) note = 'Tercatat ke ' + (recordedTables.light ? 'Tabel 1 · Intensitas cahaya' : 'Tabel 2 · Sudut panel') + '. Boleh catat ke tabel lainnya atau pilih kondisi berikutnya.';
+    else if (canRecord()) note = 'Hasil akhir dibekukan. Pilih tabel tujuan pencatatan.';
     $('#record-note').textContent = note;
   }
 
@@ -485,7 +490,6 @@
     // percobaan berjalan supaya angka yang dicatat tidak bergeser.
     controls.irradiance.disabled = running;
     controls.tilt.disabled = running;
-    controls.recordTarget.disabled = running;
     ['weather', 'load', 'duration'].forEach(function (key) {
       controls[key].disabled = running;
     });
@@ -600,7 +604,7 @@
     standardArc();
     running = false;
     paused = false;
-    recorded = false;
+    recordedTables = { light: false, tilt: false };
     cancelAnimationFrame(frame);
     elapsed = 0;
     power = 0;
@@ -763,9 +767,8 @@
 
   $('#reset').addEventListener('click', reset);
 
-  $('#record').addEventListener('click', function () {
-    if (!canRecord()) return;
-    var type = controls.recordTarget.value;
+  function recordTo(type) {
+    if (!canRecord(type)) return;
     var saved = sheet.addObservation(type, {
       control: type === 'light' ? controls.tilt.value : controls.irradiance.value,
       variable: type === 'light' ? controls.irradiance.value : controls.tilt.value,
@@ -774,17 +777,20 @@
       time: Math.round(elapsed),
       load: controls.load.value
     });
-    if (saved) recorded = true;
+    if (saved) recordedTables[type] = true;
     recordState();
+    var tableName = type === 'light' ? 'Tabel 1 · Intensitas cahaya' : 'Tabel 2 · Sudut panel';
     $('#message').textContent = saved
-      ? 'Hasil akhir dicatat ke ' + (type === 'light' ? 'tabel intensitas cahaya' : 'tabel sudut panel') + '.'
-      : 'Tabel sudah berisi 20 pengamatan.';
-  });
+      ? 'Hasil akhir dicatat ke ' + tableName + '.'
+      : tableName + ' sudah berisi 20 pengamatan.';
+  }
+
+  $('#record-light').addEventListener('click', function () { recordTo('light'); });
+  $('#record-tilt').addEventListener('click', function () { recordTo('tilt'); });
 
   /* ---------------- percobaan ---------------- */
 
   function configureExperiment(type) {
-    controls.recordTarget.value = type;
     controls.weather.value = 'lkpd';
     controls.duration.value = '30';
     controls.dayStart.value = String(STANDARD_START);
@@ -808,7 +814,6 @@
     $('#sim').scrollIntoView({ behavior: 'smooth' });
   }
 
-  controls.recordTarget.addEventListener('change', reset);
   [controls.irradiance, controls.tilt, controls.duration].forEach(function (input) {
     input.addEventListener('input', reset);
   });
@@ -924,7 +929,7 @@
     });
     clone.id = prefix + 'plant';
     Array.prototype.forEach.call(clone.querySelectorAll('*'), function (element) {
-      Array.prototype.forEach.call(element.attributes.slice(), function (attribute) {
+      Array.prototype.forEach.call(Array.prototype.slice.call(element.attributes), function (attribute) {
         if (attribute.value.indexOf('url(#') >= 0) {
           element.setAttribute(attribute.name, attribute.value.replace(/url\(#/g, 'url(#' + prefix));
         }

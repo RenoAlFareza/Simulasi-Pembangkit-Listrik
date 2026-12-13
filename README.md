@@ -39,24 +39,22 @@ plts/                 Pembangkit Listrik Tenaga Surya
   app.js
 
 plta/                 Pembangkit Listrik Tenaga Air
-  index.html
+  index.html          Halaman simulasi + LKPD digital
   styles.css
   physics.js          Fisika turbin air
   process.js          Tujuh tahap aliran energi (label pada gambar)
   app.js              Animasi dan simulasi
   collection.js       Validasi & pengiriman LKPD
   pdf-export.js       Pembuat PDF LKPD
-  pdf-assets.js       Font tertanam untuk PDF
-  vendor/             pdf-lib & fontkit
 
-assets/               Berkas bersama PLTB & PLTS
-  lkpd-worksheet.js   Tabel pengamatan, penyimpanan, ekspor .txt
-  lkpd-pdf.js         Pembuat PDF LKPD
-  lkpd-collection.js  Validasi & pengumpulan
-  pdf-lib.min.js
-  fontkit.umd.min.js
-  pdf-font.js         Font tertanam
-  energy-landscape.webp
+assets/               Berkas bersama (Landing, PLTA, PLTB, PLTS)
+  lkpd-worksheet.js   Tabel pengamatan, penyimpanan, ekspor .txt (PLTB & PLTS)
+  lkpd-pdf.js         Pembuat PDF LKPD (PLTB & PLTS)
+  lkpd-collection.js  Validasi & pengumpulan (PLTB & PLTS)
+  pdf-lib.min.js      Pustaka pembuat PDF di browser
+  fontkit.umd.min.js  Pustaka embed font Unicode untuk PDF
+  pdf-font.js         Font DejaVu Sans tertanam (base64) untuk PDF
+  energy-landscape.webp  Ilustrasi latar halaman utama
 ```
 
 Berkas mentah sebelum rekonstruksi (HTML asli hasil simpan halaman, PLTA versi
